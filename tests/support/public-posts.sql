@@ -1,5 +1,9 @@
 INSERT OR IGNORE INTO categories (id, name) VALUES (1, '웹 개발');
 INSERT OR IGNORE INTO categories (id, name) VALUES (2, '비공개 주제');
+INSERT OR IGNORE INTO categories (id, name) VALUES (3, '일상');
+
+INSERT OR IGNORE INTO posts (id, title, body, category_id, status, published_at)
+VALUES ('01900000-0000-7000-8000-000000000025', '일상 게시물', '', 3, 'published', 1699999999000);
 
 WITH RECURSIVE numbers(n) AS (
   VALUES (1)
