@@ -3,11 +3,11 @@ import { error } from '@sveltejs/kit';
 import {
   listPublishedPosts,
   publicPageSize,
-  type PublishedTopic,
+  type PublishedPostFilters,
 } from '../../lib/server/db/public-posts';
 import { env } from '../../lib/server/runtime';
 
-export async function loadPostList(url: URL, topic?: PublishedTopic) {
+export function readPostPage(url: URL) {
   const values = url.searchParams.getAll('page');
   const value = values[0] ?? '1';
   const pageNumber = Number(value);
@@ -19,9 +19,18 @@ export async function loadPostList(url: URL, topic?: PublishedTopic) {
     error(404);
   }
 
-  const result = await listPublishedPosts(env.DB, pageNumber, topic).catch(() =>
-    error(503),
+  return pageNumber;
+}
+
+export async function loadPostList(
+  url: URL,
+  filters?: PublishedPostFilters,
+  requireTopicPosts = false,
+) {
+  const pageNumber = readPostPage(url);
+  const result = await listPublishedPosts(env.DB, pageNumber, filters).catch(
+    () => error(503),
   );
-  if ((topic || pageNumber > 1) && !result.posts.length) error(404);
+  if ((requireTopicPosts || pageNumber > 1) && !result.posts.length) error(404);
   return { ...result, pageNumber };
 }

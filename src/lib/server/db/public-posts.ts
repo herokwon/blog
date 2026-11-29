@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 
 import { getDb } from './index';
 import { categories, posts, tags } from './schema';
@@ -19,35 +19,38 @@ const publicFields = {
   )`.mapWith((value: string): string[] => JSON.parse(value)),
 };
 
-export type PublishedTopic = { categoryId: number } | { tag: string };
+export type PublishedPostFilters = { categoryId?: number; tags?: string[] };
 
 export async function listPublishedPosts(
   d1: D1Database,
   page: number,
-  topic?: PublishedTopic,
+  filters: PublishedPostFilters = {},
+  pageSize = publicPageSize,
 ) {
   const db = getDb(d1);
-  const filter =
-    topic &&
-    ('categoryId' in topic
-      ? eq(posts.categoryId, topic.categoryId)
-      : exists(
-          db
-            .select({ name: tags.name })
-            .from(tags)
-            .where(and(eq(tags.postId, posts.id), eq(tags.name, topic.tag))),
-        ));
+  const category =
+    filters.categoryId === undefined
+      ? undefined
+      : eq(posts.categoryId, filters.categoryId);
+  const selectedTags = filters.tags ?? [];
+  const hasAllTags = selectedTags.length
+    ? sql`(
+        select count(*) from ${tags}
+        where ${tags.postId} = ${posts.id}
+          and ${tags.name} in (select value from json_each(${JSON.stringify(selectedTags)}))
+      ) = ${selectedTags.length}`
+    : undefined;
   const rows = await db
     .select(publicFields)
     .from(posts)
     .innerJoin(categories, eq(posts.categoryId, categories.id))
-    .where(and(published, filter))
+    .where(and(published, category, hasAllTags))
     .orderBy(desc(posts.publishedAt), desc(posts.id))
-    .limit(publicPageSize + 1)
-    .offset((page - 1) * publicPageSize);
+    .limit(pageSize + 1)
+    .offset((page - 1) * pageSize);
   return {
-    posts: rows.slice(0, publicPageSize),
-    hasNext: rows.length > publicPageSize,
+    posts: rows.slice(0, pageSize),
+    hasNext: rows.length > pageSize,
   };
 }
 

@@ -19,12 +19,8 @@
       <TopicLinks {...data.topics} />
     </nav>
   {/if}
-  <PostList
-    posts={data.posts}
-    pageNumber={data.pageNumber}
-    hasNext={data.hasNext}
-    collectionHref={resolve('/(public)')}
-  />
+  <PostList posts={data.posts} />
+  <a href={resolve('/(public)/posts')}>전체 글 보기</a>
 </main>
 
 <style>
