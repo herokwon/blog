@@ -27,11 +27,11 @@ test('reads published posts from a shareable paginated list without JavaScript',
         .first()
         .evaluate(el => getComputedStyle(el).listStyleType),
     ).toBe('none');
-    await page.getByLabel('카테고리').selectOption('1');
-    await page
-      .getByRole('checkbox', { name: '공통', exact: true })
-      .press('Space');
-    await page.getByRole('button', { name: '필터 적용' }).press('Enter');
+    const category = page.getByRole('button', { name: '웹 개발', exact: true });
+    const commonTag = page.getByRole('button', { name: '공통', exact: true });
+    await category.press('Enter');
+    await expect(category).toHaveAttribute('aria-pressed', 'true');
+    await commonTag.press('Space');
     await expect(page).toHaveURL(/[?&]tag=/);
     expect(new URL(page.url()).searchParams.getAll('tag')).toEqual(['공통']);
     await expect(page.getByRole('link', { name: '이전' })).toHaveCount(0);
@@ -40,9 +40,7 @@ test('reads published posts from a shareable paginated list without JavaScript',
     const nextQuery = new URL(page.url()).searchParams;
     expect(nextQuery.get('category')).toBe('1');
     expect(nextQuery.getAll('tag')).toEqual(['공통']);
-    await expect(
-      page.getByRole('checkbox', { name: '공통', exact: true }),
-    ).toBeChecked();
+    await expect(commonTag).toHaveAttribute('aria-pressed', 'true');
     await expect(posts).toHaveCount(1);
     await page.getByRole('link', { name: '발행 글 01' }).click();
     await expect(
@@ -66,10 +64,12 @@ test('reads published posts from a shareable paginated list without JavaScript',
     await page.goBack();
     expect(new URL(page.url()).searchParams.get('page')).toBe('2');
     await expect(page.getByRole('link', { name: '다음' })).toHaveCount(0);
-    await page.getByRole('link', { name: '이전' }).click();
-    expect(new URL(page.url()).searchParams.has('page')).toBe(false);
-    await page.getByRole('link', { name: '초기화' }).click();
-    await expect(page).toHaveURL('http://localhost:4173/posts');
+    await category.press('Enter');
+    expect([...new URL(page.url()).searchParams]).toEqual([['tag', '공통']]);
+    await expect(category).toHaveAttribute('aria-pressed', 'false');
+    await commonTag.press('Space');
+    expect(new URL(page.url()).search).toBe('');
+    await expect(commonTag).toHaveAttribute('aria-pressed', 'false');
   } finally {
     await context.close();
   }
@@ -114,13 +114,28 @@ test('restores shared filters and requires every selected tag', async ({
   await expect(
     page.getByRole('main').getByRole('link', { name: /^발행 글 / }),
   ).toHaveText(['발행 글 21']);
-  await expect(page.getByLabel('카테고리')).toHaveValue('1');
-  await expect(
-    page.getByRole('checkbox', { name: '스벨트', exact: true }),
-  ).toBeChecked();
-  await expect(
-    page.getByRole('checkbox', { name: '테스트', exact: true }),
-  ).toBeChecked();
+  const category = page.getByRole('button', { name: '웹 개발', exact: true });
+  const otherCategory = page.getByRole('button', { name: '일상', exact: true });
+  const svelte = page.getByRole('button', { name: '스벨트', exact: true });
+  const testing = page.getByRole('button', { name: '테스트', exact: true });
+  await expect(category).toHaveAttribute('aria-pressed', 'true');
+  await expect(svelte).toHaveAttribute('aria-pressed', 'true');
+  await expect(testing).toHaveAttribute('aria-pressed', 'true');
+  await otherCategory.click();
+  await expect(otherCategory).toHaveAttribute('aria-pressed', 'true');
+  await expect(category).toHaveAttribute('aria-pressed', 'false');
+  expect(new URL(page.url()).searchParams.getAll('category')).toEqual(['3']);
+  await otherCategory.click();
+  await expect(otherCategory).toHaveAttribute('aria-pressed', 'false');
+  expect([...new URL(page.url()).searchParams]).toEqual([
+    ['tag', '스벨트'],
+    ['tag', '테스트'],
+  ]);
+  await testing.click();
+  await expect(testing).toHaveAttribute('aria-pressed', 'false');
+  expect(new URL(page.url()).searchParams.getAll('tag')).toEqual(['스벨트']);
+  await page.goBack();
+  await expect(testing).toHaveAttribute('aria-pressed', 'true');
   expect((await page.goto('/posts?tag=스벨트&tag=별도'))?.status()).toBe(200);
   await expect(
     page.getByText('선택한 조건에 맞는 글이 없습니다.'),
@@ -134,6 +149,20 @@ test('restores shared filters and requires every selected tag', async ({
   expect(new URL(oldPage.headers().location, oldPage.url()).search).toBe(
     '?page=2',
   );
+
+  const emptyCategory = await request.get('/posts?category=&tag=공통&page=2', {
+    maxRedirects: 0,
+  });
+  expect(emptyCategory.status()).toBe(308);
+  const canonical = new URL(
+    emptyCategory.headers().location,
+    emptyCategory.url(),
+  );
+  expect(canonical.pathname).toBe('/posts');
+  expect([...canonical.searchParams]).toEqual([
+    ['tag', '공통'],
+    ['page', '2'],
+  ]);
 });
 
 test('follows category and Korean tag archives using public posts only', async ({

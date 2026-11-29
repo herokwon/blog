@@ -1,4 +1,4 @@
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 
 import { normalizeTag, validateTags } from '../../../lib/admin-input';
 import { listPublishedTopics } from '../../../lib/server/db/public-posts';
@@ -21,6 +21,13 @@ export const load = (async ({ url }) => {
     tags.some(tag => validateTags([tag]))
   ) {
     error(404);
+  }
+
+  if (categoryValues[0] === '') {
+    const params = new URLSearchParams(url.searchParams);
+    params.delete('category');
+    const query = params.toString();
+    redirect(308, query ? `${url.pathname}?${query}` : url.pathname);
   }
 
   const [list, topics] = await Promise.all([
