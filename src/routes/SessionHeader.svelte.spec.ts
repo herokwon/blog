@@ -19,9 +19,12 @@ it('sends an authenticated administrator to Access logout with a same-origin hom
   await expect
     .element(page.getByRole('link', { name: '로그인' }))
     .not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole('link', { name: '관리자 페이지' }))
+    .not.toBeInTheDocument();
 });
 
-it('offers the admin link to a signed-in user outside the admin area', async () => {
+it('offers the admin link and Access logout to a signed-in user on a public page', async () => {
   render(SessionHeader, {
     signedIn: true,
     onAdminPage: false,
@@ -30,7 +33,11 @@ it('offers the admin link to a signed-in user outside the admin area', async () 
   await expect
     .element(page.getByRole('link', { name: '관리자 페이지', exact: true }))
     .toHaveAttribute('href', '/admin');
-  await expect
-    .element(page.getByRole('button', { name: '로그아웃' }))
-    .not.toBeInTheDocument();
+  const logout = page.getByRole('button', { name: '로그아웃' });
+  await expect.element(logout).toBeVisible();
+  const form = (logout.element() as HTMLButtonElement).form!;
+  expect(form.getAttribute('action')).toBe('/cdn-cgi/access/logout');
+  expect(form.method).toBe('get');
+  expect(form.hasAttribute('data-sveltekit-reload')).toBe(true);
+  expect(new FormData(form).get('returnTo')).toBe('https://blog.herokwon.dev/');
 });
