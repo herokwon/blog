@@ -8,18 +8,29 @@
   let {
     posts,
     collectionHref,
-    pageNumber,
-    hasNext,
+    pageNumber = 1,
+    hasNext = false,
+    filterQuery = '',
+    emptyMessage = '아직 발행된 글이 없습니다.',
   }: {
     posts: PublishedPostSummary[];
-    collectionHref: string;
-    pageNumber: number;
-    hasNext: boolean;
+    collectionHref?: string;
+    pageNumber?: number;
+    hasNext?: boolean;
+    filterQuery?: string;
+    emptyMessage?: string;
   } = $props();
+
+  function pageHref(number: number) {
+    const query = [filterQuery, number > 1 ? `page=${number}` : '']
+      .filter(Boolean)
+      .join('&');
+    return query ? `${collectionHref}?${query}` : collectionHref;
+  }
 </script>
 
 {#if posts.length}
-  <ol>
+  <ul role="list">
     {#each posts as post (post.id)}
       <li>
         <h2>
@@ -41,27 +52,23 @@
         </div>
       </li>
     {/each}
-  </ol>
+  </ul>
 {:else}
-  <p>아직 발행된 글이 없습니다.</p>
+  <p>{emptyMessage}</p>
 {/if}
 
-{#if pageNumber > 1 || hasNext}
+{#if collectionHref && (pageNumber > 1 || hasNext)}
   <!-- eslint-disable svelte/no-navigation-without-resolve -- The parent resolves the collection path. -->
   <nav aria-label="글 목록 페이지">
     {#if pageNumber > 1}
-      <a
-        href={pageNumber === 2
-          ? collectionHref
-          : `${collectionHref}?page=${pageNumber - 1}`}
-        data-sveltekit-preload-data="false">이전</a
+      <a href={pageHref(pageNumber - 1)} data-sveltekit-preload-data="false"
+        >이전</a
       >
     {/if}
     <span>{pageNumber}페이지</span>
     {#if hasNext}
-      <a
-        href={`${collectionHref}?page=${pageNumber + 1}`}
-        data-sveltekit-preload-data="false">다음</a
+      <a href={pageHref(pageNumber + 1)} data-sveltekit-preload-data="false"
+        >다음</a
       >
     {/if}
   </nav>
@@ -69,8 +76,9 @@
 {/if}
 
 <style>
-  ol {
-    padding-inline-start: 1.5rem;
+  ul {
+    list-style: none;
+    padding-inline-start: 0;
   }
 
   li {

@@ -7,6 +7,6 @@ import type { PageServerLoad } from './$types';
 export const load = (async ({ params, url }) => {
   const tag = params.name;
   if (tag !== normalizeTag(tag) || validateTags([tag])) error(404);
-  const list = await loadPostList(url, { tag });
+  const list = await loadPostList(url, { tags: [tag] }, true);
   return { ...list, title: `#${tag}` };
 }) satisfies PageServerLoad;
