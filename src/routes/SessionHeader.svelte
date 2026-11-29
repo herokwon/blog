@@ -9,18 +9,19 @@
 </script>
 
 <header>
-  {#if signedIn && onAdminPage}
+  {#if !signedIn || !onAdminPage}
+    <a
+      href={resolve('/admin')}
+      data-sveltekit-reload
+      data-sveltekit-preload-data="false"
+      >{signedIn ? '관리자 페이지' : '로그인'}</a
+    >
+  {/if}
+  {#if signedIn}
     <form method="GET" action="/cdn-cgi/access/logout" data-sveltekit-reload>
       <input type="hidden" name="returnTo" value={returnTo} />
       <button type="submit">로그아웃</button>
     </form>
-  {:else}
-    <a
-      href={resolve('/admin')}
-      data-sveltekit-reload
-      data-sveltekit-preload-data="off"
-      >{signedIn ? '관리자 페이지' : '로그인'}</a
-    >
   {/if}
 </header>
 
@@ -28,6 +29,8 @@
   header {
     display: flex;
     justify-content: flex-end;
+    align-items: center;
+    gap: 0.5rem;
     padding-block: 0.5rem;
   }
 
